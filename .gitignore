@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Regenerable artifacts (recreated by `python src/generate_data.py` / `train.py`)
+data/*.csv
+models/*.joblib
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
