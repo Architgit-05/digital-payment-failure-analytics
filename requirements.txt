@@ -8,3 +8,6 @@ joblib>=1.3
 
 # For running the notebook
 jupyter>=1.0
+
+# For the interactive dashboard (src/dashboard.py)
+streamlit>=1.49

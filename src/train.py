@@ -118,7 +118,9 @@ def tune_threshold(y_true, proba):
     """Threshold that maximises F1 on the positive (failed) class."""
     prec, rec, thr = precision_recall_curve(y_true, proba)
     f1 = 2 * prec * rec / (prec + rec + 1e-12)
-    return float(thr[max(0, np.argmax(f1) - 1)])
+    # prec/rec are length n+1, thr length n: f1[i] pairs with thr[i]; clamp the
+    # extra trailing (prec=1, rec=0) point back onto the last real threshold.
+    return float(thr[min(int(np.argmax(f1)), len(thr) - 1)])
 
 
 def main() -> None:
