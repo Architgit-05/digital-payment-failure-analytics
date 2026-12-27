@@ -104,7 +104,12 @@ payment-failure-prediction/
 │   ├── generate_data.py       # reproducible synthetic data generator
 │   ├── data_prep.py           # load / clean / feature-engineer (+ leakage control)
 │   ├── train.py               # train, evaluate, tune threshold, save model + figures
-│   └── predict.py             # score new transactions with the saved model
+│   ├── predict.py             # score new transactions with the saved model
+│   └── semantic.py            # semantic layer: YAML metrics -> SQL on DuckDB
+├── semantic/
+│   └── payments.yml           # single source of truth for metrics + dimensions
+├── tests/
+│   └── test_semantic.py       # semantic layer agrees with metrics.json
 ├── notebooks/
 │   └── 01_eda_and_modeling.ipynb   # the analysis as a readable narrative
 ├── reports/
@@ -138,6 +143,42 @@ python src/predict.py --input new.csv --out scored.csv
 `src/train.py` writes `models/model.joblib`, `reports/metrics.json`, and every
 chart in `reports/figures/`. The whole thing runs in well under a minute on a
 laptop, with no data download.
+
+---
+
+## Semantic layer
+
+Business metrics are defined **once** in [`semantic/payments.yml`](semantic/payments.yml)
+(failure rate, failed value in INR, pending rate, ...) together with the
+dimensions you can slice them by (bank, payment method, network, evening peak,
+...). [`src/semantic.py`](src/semantic.py) compiles a request made of those
+names into SQL and runs it on **DuckDB**, so anything that queries through the
+layer computes "failure rate" the same way. The existing charts, notebook and
+dashboard do not use it yet.
+
+```bash
+python src/semantic.py --list                 # what can I ask for?
+python src/semantic.py failure_rate failed_amount_inr --by bank --order failure_rate --desc
+python src/semantic.py failure_rate --by network_type is_evening_peak --sql
+```
+
+```python
+import sys; sys.path.insert(0, "src")   # run from the project folder
+from semantic import query
+query(["failure_rate", "failed_txns"], by=["bank"], order_by="-failure_rate")
+query(["failure_rate"], by=["network_type"], filters={"payment_method": "UPI"})
+```
+
+| bank | failure_rate | failed_txns | failed_amount_inr |
+|---|---|---|---|
+| Yes Bank | 27.4% | 166 | ₹2.46 L |
+| PNB | 25.5% | 237 | ₹3.50 L |
+| ... | | | |
+| HDFC | 7.2% | 155 | ₹2.22 L |
+
+Only names defined in the YAML are accepted and filter values are passed as
+query parameters, so callers cannot inject SQL. `tests/test_semantic.py` checks
+that the layer's overall failure rate equals the one in `reports/metrics.json`.
 
 ---
 

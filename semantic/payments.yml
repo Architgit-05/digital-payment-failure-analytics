@@ -1,0 +1,77 @@
+# Semantic layer for the payment dataset.
+# Metrics for the layer are defined here. Callers ask for them by name;
+# src/semantic.py turns the request into SQL.
+#
+# dimensions: columns you can group or filter by
+# measures:   aggregates; `type: derived` measures are built from other measures
+
+model: transactions
+description: One row per digital-payment transaction (synthetic Indian dataset).
+
+dimensions:
+  bank:
+    sql: Bank_Name
+    description: Issuing bank
+  payment_method:
+    sql: Payment_Method
+    description: UPI, Credit Card, Debit Card, Net Banking, Wallet
+  gateway:
+    sql: Payment_Gateway
+  network_type:
+    sql: Network_Type
+    description: 3G, 4G, 5G, Wi-Fi
+  device_type:
+    sql: Device_Type
+  merchant_category:
+    sql: Merchant_Category
+  city:
+    sql: Location
+  status:
+    sql: Transaction_Status
+    description: Success, Failed, Pending
+  hour:
+    sql: Hour
+  day_of_week:
+    sql: Day_Of_Week
+  amount_band:
+    sql: Amount_Band
+  is_evening_peak:
+    sql: "Hour BETWEEN 18 AND 21"
+    description: 6-9pm load peak
+  is_high_value:
+    sql: "Transaction_Amount >= 10000"
+    description: Payments of 10,000 INR or more
+
+measures:
+  total_txns:
+    sql: "COUNT(*)"
+    description: All transactions, including Pending
+  resolved_txns:
+    sql: "COUNT(*) FILTER (WHERE Transaction_Status IN ('Success', 'Failed'))"
+    description: Success + Failed (Pending excluded, same as the model)
+  failed_txns:
+    sql: "COUNT(*) FILTER (WHERE Transaction_Status = 'Failed')"
+  pending_txns:
+    sql: "COUNT(*) FILTER (WHERE Transaction_Status = 'Pending')"
+  total_amount_inr:
+    sql: "SUM(Transaction_Amount)"
+  failed_amount_inr:
+    sql: "SUM(Transaction_Amount) FILTER (WHERE Transaction_Status = 'Failed')"
+    description: Payment value lost to failures
+  avg_amount_inr:
+    sql: "AVG(Transaction_Amount)"
+
+  failure_rate:
+    type: derived
+    sql: "failed_txns / NULLIF(resolved_txns, 0)"
+    description: Failed / (Success + Failed). Matches the 13.9% in the README.
+  success_rate:
+    type: derived
+    sql: "1 - failed_txns / NULLIF(resolved_txns, 0)"
+  pending_rate:
+    type: derived
+    sql: "pending_txns / NULLIF(total_txns, 0)"
+  failed_value_share:
+    type: derived
+    sql: "failed_amount_inr / NULLIF(total_amount_inr, 0)"
+    description: Share of payment value that failed
